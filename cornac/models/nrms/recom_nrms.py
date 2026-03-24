@@ -424,6 +424,10 @@ class NRMS(Recommender):
 
             tqdm_util.close()
 
+            if step == 0:
+                print(f"Warning: Epoch {epoch} produced no training batches. Check training data has valid user interactions.")
+                break
+
             avg_epoch_loss = epoch_loss / step
             self.loss_log.append({"epoch": epoch, "loss": avg_epoch_loss})
 
@@ -480,19 +484,16 @@ class NRMS(Recommender):
             Relative scores that the user gives to the item or to all known items
         """
 
-        # self.item_idx2id = kwargs.get("item_idx2id", None)
- 
-        # self.user_idx2id =  kwargs.get("user_idx2id", None)
-        self.item_idx2id = {v: k for k, v in self.iid_map.items()} # cornac item ID : raw item ID
-        self.user_idx2id = {v: k for k, v in self.uid_map.items()} # cornac user ID : raw user ID
-
-     
-
+        # Cache id<->idx mappings (rebuilt once, not on every call)
+        if not hasattr(self, '_item_idx2id') or self._item_idx2id is None:
+            self._item_idx2id = {v: k for k, v in self.iid_map.items()}
+            self._user_idx2id = {v: k for k, v in self.uid_map.items()}
+        self.item_idx2id = self._item_idx2id
+        self.user_idx2id = self._user_idx2id
 
         if not hasattr(self, "news_organizer"):
             raise AttributeError("News organizer not found. Please provide training data and fit the model first.")
 
-        
         if not hasattr(self.news_organizer, "news_title_index") or self.news_organizer.news_title_index is None:
             self.news_organizer.init_news(self.news_title)
 
@@ -501,71 +502,44 @@ class NRMS(Recommender):
 
         # Handle specific item or items
         if isinstance(item_idx, (int, np.integer)):
-            # Single item case, convert to list for consistent processing
             item_idx = [item_idx]
         elif not isinstance(item_idx, (list, np.ndarray)):
-            raise Exception(
-                "item_idx should be an int, list, or numpy array")
+            raise Exception("item_idx should be an int, list, or numpy array")
 
-    
+        # --- Pre-compute and cache all news vectors (runs once per evaluation) ---
+        if not hasattr(self, '_cached_news_vecs') or self._cached_news_vecs is None:
+            all_titles = np.array(
+                self.news_organizer.news_title_index, dtype=np.int64
+            )  # shape: (total_news, title_size)
+            self._cached_news_vecs = self.newsencoder.predict(
+                all_titles, batch_size=512, verbose=0
+            )  # shape: (total_news, embed_dim)
 
-        batch_size = self.batch_size  # Define batch size
-        candidate_title_indexes = []
-        click_title_indexes = []
-        # Get user's click history or handle unknown users
+        # Map cornac item indices to news_title_index positions
+        item_news_indices = [
+            self.news_organizer.news_index_map[self.item_idx2id[idx]]
+            for idx in item_idx
+        ]
+        candidate_vecs = self._cached_news_vecs[item_news_indices]  # (N, embed_dim)
+
+        # Get user click history
         if user_idx in self.news_organizer.click_title_all_users:
             click_title_index = self.news_organizer.click_title_all_users[user_idx]
         else:
-            # Handle unknown user
+            # Handle unknown/cold-start user
             raw_UID = self.user_idx2id[user_idx]
-            raw_IID = self.userHistory[raw_UID]
-            his_for_user = self.news_organizer.process_history_news_title(raw_IID, self.history_size)
-            click_title_index = his_for_user
-               
-        # Collect all candidate titles for the batch
-        for idx in item_idx:
-            item_raw_id = self.item_idx2id[idx]
-            candidate_title_index = np.array(
-                [self.news_organizer.news_title_index[self.news_organizer.news_index_map[item_raw_id]]]
-            )
+            raw_IID = self.userHistory.get(raw_UID, [])
+            click_title_index = self.news_organizer.process_history_news_title(raw_IID, self.history_size)
 
-            candidate_title_indexes.append(candidate_title_index)
-            click_title_indexes.append(click_title_index)
+        # Encode user once (shape: (1, history_size, title_size) -> (1, embed_dim))
+        user_input = np.expand_dims(np.asarray(click_title_index, dtype=np.int64), axis=0)
+        user_vec = self.userencoder.predict(user_input, batch_size=1, verbose=0)[0]  # (embed_dim,)
 
-        # Convert lists to numpy arrays
-        candidate_title_index_batch = np.asarray(candidate_title_indexes, dtype=np.int64)
-        click_title_index_batch = np.asarray(click_title_indexes, dtype=np.int64)
+        # Score = dot(candidate_vecs, user_vec) passed through sigmoid
+        raw_scores = candidate_vecs @ user_vec  # (N,)
+        final_predictions = 1.0 / (1.0 + np.exp(-raw_scores))
 
-        # print(f"candidate_title_index_batch:{candidate_title_index_batch}")
-        # print(f"click_title_index_batch:{click_title_index_batch}")
-
-        # Get total number of items
-        total_items = candidate_title_index_batch.shape[0]
-
-        # Store predictions
-        all_predictions = []
-
-        # Process in batches of 1024
-        for start in range(0, total_items, batch_size):
-            end = min(start + batch_size, total_items)  # End index for the batch
-
-            batch_candidate_title_index = candidate_title_index_batch[start:end]
-            batch_click_title_index = click_title_index_batch[start:end]
-
-            # print(f"Processing batch: {start}-{end}, Shape: {batch_candidate_title_index.shape}")
-
-            batch_prediction = self.scorer.predict_on_batch(
-                [batch_click_title_index, batch_candidate_title_index]
-            )
-
-            all_predictions.append(batch_prediction)
-            if (start // batch_size) % 8 == 0:
-                gc.collect()
-
-        # Concatenate all batch predictions into a single array
-        final_predictions = np.concatenate(all_predictions, axis=0)
-
-        return final_predictions.ravel()
+        return final_predictions
 
         
 

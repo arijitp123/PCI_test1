@@ -183,30 +183,77 @@ class MF(Recommender, ANNMixin):
                 raise ValueError(f"{self.backend} is not supported")
         return self
 
+    def _fit_cpu_python(self, train_set, val_set, rid, cid, val):
+        """Pure Python fallback for CPU fitting when Cython is unavailable"""
+        from tqdm.auto import trange
+        
+        rid = rid.astype(np.int64)
+        cid = cid.astype(np.int64)
+        val = val.astype(DTYPE)
+        
+        num_ratings = len(rid)
+        num_factors = self.u_factors.shape[1]
+        
+        for iteration in trange(self.max_iter, desc="Fitting MF", disable=not self.verbose):
+            for idx in range(num_ratings):
+                u = int(rid[idx])
+                i = int(cid[idx])
+                rating = float(val[idx])
+                
+                # Compute prediction
+                pred = self.global_mean + self.u_biases[u] + self.i_biases[i]
+                pred += np.dot(self.u_factors[u], self.i_factors[i])
+                
+                # Compute error
+                error = rating - pred
+                
+                # Update biases
+                if self.use_bias:
+                    self.u_biases[u] += self.learning_rate * (error - self.lambda_reg * self.u_biases[u])
+                    self.i_biases[i] += self.learning_rate * (error - self.lambda_reg * self.i_biases[i])
+                
+                # Update factors
+                u_factor_old = self.u_factors[u].copy()
+                self.u_factors[u] += self.learning_rate * (error * self.i_factors[i] - self.lambda_reg * self.u_factors[u])
+                self.i_factors[i] += self.learning_rate * (error * u_factor_old - self.lambda_reg * self.i_factors[i])
+
     #################
     ## CPU backend ##
     #################
     def _fit_cpu(self, train_set, val_set):
-        from cornac.models.mf import backend_cpu
+        try:
+            from cornac.models.mf import backend_cpu
+            use_cython = True
+        except (ImportError, ValueError):
+            use_cython = False
 
         (rid, cid, val) = train_set.uir_tuple
-        backend_cpu.fit_sgd(
-            rid,
-            cid,
-            val.astype(DTYPE),
-            self.u_factors,
-            self.i_factors,
-            self.u_biases,
-            self.i_biases,
-            self.learning_rate,
-            self.lambda_reg,
-            self.global_mean,
-            self.max_iter,
-            self.num_threads,
-            self.use_bias,
-            self.early_stop,
-            self.verbose,
-        )
+        
+        if use_cython:
+            try:
+                backend_cpu.fit_sgd(
+                    rid,
+                    cid,
+                    val.astype(DTYPE),
+                    self.u_factors,
+                    self.i_factors,
+                    self.u_biases,
+                    self.i_biases,
+                    self.learning_rate,
+                    self.lambda_reg,
+                    self.global_mean,
+                    self.max_iter,
+                    self.num_threads,
+                    self.use_bias,
+                    self.early_stop,
+                    self.verbose,
+                )
+            except (ValueError, TypeError):
+                # Fall back to pure Python if Cython has type issues
+                use_cython = False
+        
+        if not use_cython:
+            self._fit_cpu_python(train_set, val_set, rid, cid, val)
 
     #####################
     ## PyTorch backend ##

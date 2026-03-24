@@ -43,6 +43,7 @@ from .diversity import Fragmentation
 from .diversity import Representation
 from .diversity import AlternativeVoices
 from .diversity import Alpha_NDCG
+from .diversity import PCI
 
 from .dataset import DatasetMetric
 from .dataset import DatasetGiniCoeff

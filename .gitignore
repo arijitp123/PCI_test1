@@ -81,3 +81,13 @@ augmentation/DataEnhancement/models/
 .log
 CornacExp-*.json
 !/result/user_diversity/**/*.csv
+
+# Large output/data files exceeding GitHub's 100MB limit
+examples/output_nrms_reranking_result/NRMS/item_scores.pkl
+examples/output_nrms_reranking_result/NRMS/item_scores_mapped_indices.pkl
+examples/output_nrms_reranking_result/NRMS/recommendations.pkl
+examples/output_nrms_reranking_result/run_*/NRMS/item_scores.pkl
+examples/output_nrms_reranking_result/run_*/NRMS/item_scores_mapped_indices.pkl
+examples/output_nrms_reranking_result/run_*/NRMS/recommendations.pkl
+examples/example_news_files/example_training_graph_uir_top3.csv
+examples/output_drdw_mind_result/

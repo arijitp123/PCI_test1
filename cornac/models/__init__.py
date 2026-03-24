@@ -22,60 +22,133 @@ from .ann import AnnoyANN
 from .ann import FaissANN
 from .ann import HNSWLibANN
 from .ann import ScaNNANN
-from .baseline_only import BaselineOnly
+try:
+    from .baseline_only import BaselineOnly
+except (ImportError, ModuleNotFoundError):
+    BaselineOnly = None
 from .beacon import Beacon
 from .bivaecf import BiVAECF
-from .bpr import BPR
-from .bpr import WBPR
+try:
+    from .bpr import BPR, WBPR
+except (ImportError, ModuleNotFoundError):
+    BPR = WBPR = None
 from .causalrec import CausalRec
-from .c2pf import C2PF
-from .cdl import CDL
-from .cdr import CDR
+try:
+    from .c2pf import C2PF
+except (ImportError, ModuleNotFoundError, AttributeError):
+    C2PF = None
+try:
+    from .cdl import CDL
+except (ImportError, ModuleNotFoundError):
+    CDL = None
+try:
+    from .cdr import CDR
+except (ImportError, ModuleNotFoundError):
+    CDR = None
 from .coe import COE
-from .companion import Companion
-from .comparer import ComparERObj
-from .comparer import ComparERSub
-from .conv_mf import ConvMF
+try:
+    from .companion import Companion
+except (ImportError, ModuleNotFoundError):
+    Companion = None
+try:
+    from .comparer import ComparERObj, ComparERSub
+except (ImportError, ModuleNotFoundError):
+    ComparERObj = ComparERSub = None
+try:
+    from .conv_mf import ConvMF
+except (ImportError, ModuleNotFoundError):
+    ConvMF = None
 from .ctr import CTR
-from .cvae import CVAE
-from .cvaecf import CVAECF
+try:
+    from .cvae import CVAE
+except (ImportError, ModuleNotFoundError):
+    CVAE = None
+try:
+    from .cvaecf import CVAECF
+except (ImportError, ModuleNotFoundError):
+    CVAECF = None
 from .dmrl import DMRL
 from .dnntsp import DNNTSP
 from .ease import EASE
-from .efm import EFM
+try:
+    from .efm import EFM
+except (ImportError, ModuleNotFoundError):
+    EFM = None
 from .fm import FM
 from .gcmc import GCMC
 from .global_avg import GlobalAvg
 from .gp_top import GPTop
 from .gru4rec import GRU4Rec
 from .hft import HFT
-from .hpf import HPF
-from .hrdr import HRDR
+try:
+    from .hpf import HPF
+except (ImportError, ModuleNotFoundError):
+    HPF = None
+try:
+    from .hrdr import HRDR
+except (ImportError, ModuleNotFoundError):
+    HRDR = None
 from .hypar import HypAR
 from .ibpr import IBPR
-from .knn import ItemKNN
-from .knn import UserKNN
+try:
+    from .knn import ItemKNN, UserKNN
+except (ImportError, ModuleNotFoundError):
+    ItemKNN = UserKNN = None
 from .lightgcn import LightGCN
-from .lrppm import LRPPM
-from .mcf import MCF
-from .mf import MF
-from .mmmf import MMMF
+try:
+    from .lrppm import LRPPM
+except (ImportError, ModuleNotFoundError):
+    LRPPM = None
+try:
+    from .mcf import MCF
+except (ImportError, ModuleNotFoundError):
+    MCF = None
+try:
+    from .mf import MF
+except (ImportError, ModuleNotFoundError):
+    MF = None
+try:
+    from .mmmf import MMMF
+except (ImportError, ModuleNotFoundError):
+    MMMF = None
 from .most_pop import MostPop
-from .mter import MTER
-from .narre import NARRE
-from .ncf import GMF
-from .ncf import MLP
-from .ncf import NeuMF
+try:
+    from .mter import MTER
+except (ImportError, ModuleNotFoundError):
+    MTER = None
+try:
+    from .narre import NARRE
+except (ImportError, ModuleNotFoundError):
+    NARRE = None
+try:
+    from .ncf import GMF, MLP, NeuMF
+except (ImportError, ModuleNotFoundError):
+    GMF = MLP = NeuMF = None
 from .ngcf import NGCF
-from .nmf import NMF
+try:
+    from .nmf import NMF
+except (ImportError, ModuleNotFoundError):
+    NMF = None
 from .online_ibpr import OnlineIBPR
-from .pcrl import PCRL
-from .pmf import PMF
+try:
+    from .pcrl import PCRL
+except (ImportError, ModuleNotFoundError):
+    PCRL = None
+try:
+    from .pmf import PMF
+except (ImportError, ModuleNotFoundError):
+    PMF = None
 from .recvae import RecVAE
 from .sansa import SANSA
-from .sbpr import SBPR
+try:
+    from .sbpr import SBPR
+except (ImportError, ModuleNotFoundError):
+    SBPR = None
 from .skm import SKMeans
-from .sorec import SoRec
+try:
+    from .sorec import SoRec
+except (ImportError, ModuleNotFoundError):
+    SoRec = None
 from .spop import SPop
 from .svd import SVD
 from .tifuknn import TIFUKNN
@@ -84,23 +157,37 @@ from .upcf import UPCF
 from .vaecf import VAECF
 from .vbpr import VBPR
 from .vmf import VMF
-from .wmf import WMF
+try:
+    from .wmf import WMF
+except (ImportError, ModuleNotFoundError):
+    WMF = None
 from .dae import DAE
-from .enmf import ENMF
+try:
+    from .enmf import ENMF
+except (ImportError, ModuleNotFoundError):
+    ENMF = None
 from .drdw import D_RDW
-from .nrms import NRMS
-from .lstur import LSTUR
-from .npa import NPA
-from .rp3_beta import RP3_Beta
+try:
+    from .nrms import NRMS
+except (ImportError, ModuleNotFoundError):
+    NRMS = None
+try:
+    from .lstur import LSTUR
+except (ImportError, ModuleNotFoundError):
+    LSTUR = None
+try:
+    from .npa import NPA
+except (ImportError, ModuleNotFoundError):
+    NPA = None
+try:
+    from .rp3_beta import RP3_Beta
+except (ImportError, ModuleNotFoundError):
+    RP3_Beta = None
 from .rwe_d import RWE_D
 from .random import RandomModel
 from .pld import PLD
 from .epd import EPD
-
 try:
-    from .fm import FM
-except ModuleNotFoundError:
-    print(
-        "FM model is only supported on Linux.\n"
-        + "Windows executable can be found at http://www.libfm.org."
-    )
+    from .beacon import Beacon
+except (ImportError, ModuleNotFoundError):
+    Beacon = None

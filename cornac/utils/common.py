@@ -21,10 +21,35 @@ import scipy.sparse as sp
 import pandas as pd
 import random
 import math
-from .fast_sparse_funcs import (
-    inplace_csr_row_normalize_l1,
-    inplace_csr_row_normalize_l2
-)
+
+try:
+    from .fast_sparse_funcs import (
+        inplace_csr_row_normalize_l1,
+        inplace_csr_row_normalize_l2
+    )
+    HAS_FAST_SPARSE = True
+except ImportError:
+    HAS_FAST_SPARSE = False
+    # Fallback functions
+    def inplace_csr_row_normalize_l1(X):
+        """Fallback L1 normalization"""
+        for i in range(X.shape[0]):
+            row = X.getrow(i)
+            norm = np.linalg.norm(row.data, ord=1)
+            if norm > 0:
+                row.data /= norm
+                X[i] = row
+        return X
+    
+    def inplace_csr_row_normalize_l2(X):
+        """Fallback L2 normalization"""
+        for i in range(X.shape[0]):
+            row = X.getrow(i)
+            norm = np.linalg.norm(row.data, ord=2)
+            if norm > 0:
+                row.data /= norm
+                X[i] = row
+        return X
 
 FLOAT_DTYPES = (np.float64, np.float32, np.float16)
 

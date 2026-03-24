@@ -179,12 +179,18 @@ class NewsRecUtil:
                 # Get user's historical news titles (with caching)
                 his_for_user = self._get_cached_user_history(user_idx)
 
-                # Check if user has both positive and negative ratings
-                if (user_idx in self.impressionRating["positive_rating"] and 
-                    user_idx in self.impressionRating["negative_rating"]):
-                    
+                # Check if user has at least positive ratings
+                if user_idx in self.impressionRating["positive_rating"]:
+
                     train_pos_items = self.impressionRating["positive_rating"][user_idx]
-                    train_neg_items = self.impressionRating["negative_rating"][user_idx]
+                    train_neg_items = self.impressionRating["negative_rating"].get(user_idx, [])
+
+                    # Fall back to global negative sampling when no explicit negatives exist
+                    if len(train_neg_items) == 0:
+                        pos_set = set(train_pos_items)
+                        all_item_indices = list(self.item_idx2id.keys())
+                        global_negs = [i for i in all_item_indices if i not in pos_set]
+                        train_neg_items = global_negs if global_negs else all_item_indices
 
                     if len(train_pos_items) > 0:
                         for p in train_pos_items:
@@ -266,7 +272,7 @@ class NewsRecUtil:
         if user_idx not in self.user_history_cache:
             # Get original user ID and their history
             raw_UID = self.user_idx2id[user_idx]
-            raw_IID = self.user_history[raw_UID]
+            raw_IID = self.user_history.get(raw_UID, [])
             
             # Process and cache the result
             self.user_history_cache[user_idx] = self.process_history_news_title(
@@ -393,9 +399,9 @@ class NewsRecUtil:
         missing_keys = set(self.item_id2idx.values()) - set(feature_map.keys())
         
         if not missing_keys:
-            print("✓ All keys in item_id2idx are present in feature_map.")
+            print("[OK] All keys in item_id2idx are present in feature_map.")
         else:
-            print(f"⚠ Missing keys in feature_map: {len(missing_keys)} items")
+            print(f"[WARN] Missing keys in feature_map: {len(missing_keys)} items")
             if len(missing_keys) <= 10:  # Only print if not too many
                 raw_ids = [self.item_idx2id[id0] for id0 in missing_keys]
                 print(f"Missing raw item IDs: {raw_ids}")
@@ -491,7 +497,7 @@ class NewsRecUtil:
                 if word in self.word_dict:
                     self.news_title_index[mapped_index, word_index] = self.word_dict[word]
                     
-        print(f"✓ Initialized {len(news_title_tokens)} news titles")
+        print(f"[OK] Initialized {len(news_title_tokens)} news titles")
 
     def word_tokenize(self, sent: str) -> List[str]:
         """
@@ -525,7 +531,7 @@ class NewsRecUtil:
         
         # Force garbage collection
         gc.collect()
-        print("✓ Cleared all caches")
+        print("[OK] Cleared all caches")
 
     def optimize_memory_usage(self) -> None:
         """
@@ -538,7 +544,7 @@ class NewsRecUtil:
         # Clean up large caches
         self._periodic_cache_cleanup()
         
-        print(f"✓ Optimized memory usage - cache limit: {self.max_cache_size}, batch limit: {self.batch_memory_limit}")
+        print(f"[OK] Optimized memory usage - cache limit: {self.max_cache_size}, batch limit: {self.batch_memory_limit}")
 
     def get_memory_stats(self) -> Dict[str, int]:
         """

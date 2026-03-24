@@ -125,7 +125,11 @@ class Sample_And_Rank(object):
                 return np.array([])
 
         #  2) news articles already read by the user,
-        historyArticles = np.where(self.train_set_rating[user_idx] == 1)[0]
+        row = self.train_set_rating.getrow(user_idx) if hasattr(self.train_set_rating, 'getrow') else self.train_set_rating[user_idx]
+        if hasattr(row, 'toarray'):
+            historyArticles = np.where(row.toarray().flatten() >= 1)[0]
+        else:
+            historyArticles = np.where(row == 1)[0]
         filteredItems = np.setdiff1d(filteredItems, historyArticles)
 
         # 3) ...
@@ -180,6 +184,20 @@ class Sample_And_Rank(object):
         else:
             C = np.ones(self.itemPool.shape[0])
 
+        # PCI adaptive: penalize items from overrepresented categories
+        if hasattr(self, '_pci_active') and self._pci_active and self._category_penalties:
+            cat_col = self.pci_config.get("category_column", "category")
+            penalty_weight = self.pci_config.get("penalty_weight", 2.0)
+            for idx_pos, item_idx in enumerate(self.itemPool):
+                if item_idx in self.articlesDataframe.index:
+                    item_cat = self.articlesDataframe.loc[item_idx, cat_col]
+                    if pd.notna(item_cat) and item_cat in self._category_penalties:
+                        proportion = self._category_penalties[item_cat]
+                        # Add penalty proportional to category's share in user history.
+                        # Since linprog minimizes C, adding positive values makes
+                        # overrepresented-category items less preferred.
+                        C[idx_pos] += penalty_weight * proportion
+
         sampler = DistributionSampler(self.articlesDataframe)
 
         target_num_items, candidateItems = sampler.sample_by_multi_distributions(
@@ -220,6 +238,7 @@ class Sample_And_Rank(object):
         rankedArticles = []
 
         if rankingType == "rdw_score":
+            candidateItems = np.array(candidateItems)
             rdwScore = self.articleRdwScore[candidateItems]
             # Sort descending and take top targetSize
             indices = np.argsort(rdwScore)[::-1][:targetSize]
@@ -337,7 +356,11 @@ class Sample_And_Rank(object):
         """
         candidateItems = []
         # check if this user didn't have any interacted items in the history
-        isEmptyHistory = np.all(self.train_set_rating[user_id, :] == 0)
+        row = self.train_set_rating.getrow(user_id) if hasattr(self.train_set_rating, 'getrow') else self.train_set_rating[user_id, :]
+        if hasattr(row, 'nnz'):
+            isEmptyHistory = (row.nnz == 0)
+        else:
+            isEmptyHistory = np.all(row == 0)
         if isEmptyHistory:
             # Randomly determing itemPool.
             tarSize = targetSize * random.randint(10, 20)
@@ -507,6 +530,37 @@ class Sample_And_Rank(object):
         initialHop = 3
         currentHop = initialHop
         terminateHop = maxHops
+
+        # PCI adaptive mechanism: check if this user's PCI exceeds threshold
+        self._pci_active = False
+        self._category_penalties = None
+        if hasattr(self, 'pci_config') and self.pci_config and self.pci_config.get("enabled", False):
+            if hasattr(self, 'user_pci_values') and user_id in self.user_pci_values:
+                user_pci = self.user_pci_values[user_id]
+                threshold = self.pci_config.get("threshold", 0.5)
+                if user_pci is not None and user_pci > threshold:
+                    self._pci_active = True
+                    # Compute category distribution from user's history
+                    cat_col = self.pci_config.get("category_column", "category")
+                    row = self.train_set_rating.getrow(user_id) if hasattr(
+                        self.train_set_rating, 'getrow') else self.train_set_rating[user_id]
+                    if hasattr(row, 'toarray'):
+                        history_items = np.where(row.toarray().flatten() >= 1)[0]
+                    else:
+                        history_items = np.where(row >= 1)[0]
+                    from collections import Counter
+                    hist_cats = [
+                        self.articlesDataframe.loc[i, cat_col]
+                        for i in history_items
+                        if i in self.articlesDataframe.index
+                        and pd.notna(self.articlesDataframe.loc[i, cat_col])
+                    ]
+                    if len(hist_cats) > 0:
+                        cat_counts = Counter(hist_cats)
+                        total = len(hist_cats)
+                        self._category_penalties = {
+                            cat: (count / total) for cat, count in cat_counts.items()
+                        }
 
         # Generate candidate items until the list is full and/or there is no longer any change
         while (currentHop <= terminateHop):

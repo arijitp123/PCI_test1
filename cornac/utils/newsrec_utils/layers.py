@@ -1,9 +1,15 @@
 # Copyright (c) Recommenders contributors.
 # Licensed under the MIT License.
-import tensorflow as tf
-from tensorflow import keras
-from tensorflow.keras import layers
-from tensorflow.keras import backend as K
+try:
+    import tensorflow as tf
+    from tensorflow import keras
+    from tensorflow.keras import layers
+    from tensorflow.keras import backend as K
+except ImportError:
+    tf = None
+    keras = None
+    layers = None
+    K = None
 
 class AttLayer2(layers.Layer):
     """Soft alignment attention implement.

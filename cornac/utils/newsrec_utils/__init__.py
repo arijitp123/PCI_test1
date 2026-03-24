@@ -13,6 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
-from .newsrec_utils import NewsRecUtil
-from .newsrec_utils_inclduing_category import NewsRecUtil_including_category
-from .layers import AttLayer2
+try:
+    from .newsrec_utils import NewsRecUtil
+    from .newsrec_utils_inclduing_category import NewsRecUtil_including_category
+    from .layers import AttLayer2
+except (ImportError, AttributeError):
+    # TensorFlow not available, skip imports
+    pass

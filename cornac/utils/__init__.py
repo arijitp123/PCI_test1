@@ -17,7 +17,10 @@ from .common import validate_format
 from .common import estimate_batches
 from .common import get_rng
 from .download import cache
-from .fast_dot import fast_dot
+try:
+    from .fast_dot import fast_dot
+except (ImportError, ModuleNotFoundError):
+    fast_dot = None  # Compiled C extension not available for this Python version
 from .common import normalize
 
 

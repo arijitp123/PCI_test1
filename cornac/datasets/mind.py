@@ -482,7 +482,9 @@ def load_diversity(fpath):
     
     return diversity_dict
 
-def build(data, id_map, **kwargs):
+def build(data, id_map=None, **kwargs):
+    if id_map is None:
+        return dict(data)
     item_id2idx = {k: v for k, v in id_map.items()}
     feature_map = {}
     for key, value in data.items():
